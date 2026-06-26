@@ -85,4 +85,3 @@ Open your browser at `http://localhost:5500` – the dashboard loads the CSV, tr
 MIT – feel free to fork, modify, and share!
 
 ---
-*Created by Antigravity – your AI coding assistant.*

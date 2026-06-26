@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animal Disease Analytics Dashboard</title>
+    <meta name="description" content="A premium Animal Health Analytics Dashboard analyzing disease records, symptom patterns, animal types, and ML-powered disease predictions.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+<div class="app-shell">
+
+    <!-- ═══════ SIDEBAR ═══════ -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon"><span>🐾</span></div>
+            <div class="brand-text">
+                <span class="brand-title">VetAnalytics</span>
+                <span class="brand-sub">Animal Health AI</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <p class="nav-label">Navigation</p>
+            <ul>
+                <li class="nav-item active" data-page="overview" id="nav-overview">
+                    <span class="nav-icon" data-lucide="layout-dashboard"></span>
+                    <span>Overview</span>
+                </li>
+                <li class="nav-item" data-page="disease" id="nav-disease">
+                    <span class="nav-icon" data-lucide="activity"></span>
+                    <span>Disease Analysis</span>
+                </li>
+                <li class="nav-item" data-page="animal" id="nav-animal">
+                    <span class="nav-icon" data-lucide="bar-chart-2"></span>
+                    <span>Animal Analysis</span>
+                </li>
+                <li class="nav-item" data-page="prediction" id="nav-prediction">
+                    <span class="nav-icon" data-lucide="brain-circuit"></span>
+                    <span>Prediction Engine</span>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="sidebar-filters">
+            <p class="nav-label">Global Filters</p>
+
+            <div class="filter-group">
+                <label class="filter-label"><span data-lucide="dog"></span> Animal Type</label>
+                <select id="filter-animal" class="filter-select">
+                    <option value="all">All Animals</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label"><span data-lucide="shield-alert"></span> Disease</label>
+                <select id="filter-disease" class="filter-select">
+                    <option value="all">All Diseases</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label"><span data-lucide="users"></span> Gender</label>
+                <div class="radio-group">
+                    <label class="radio-opt"><input type="radio" name="filter-gender" value="all" checked><span>All</span></label>
+                    <label class="radio-opt"><input type="radio" name="filter-gender" value="Male"><span>Male</span></label>
+                    <label class="radio-opt"><input type="radio" name="filter-gender" value="Female"><span>Female</span></label>
+                </div>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label"><span data-lucide="calendar"></span> Age (Years)</label>
+                <div class="range-row">
+                    <input type="number" id="filter-age-min" min="0" max="25" value="0" class="range-input">
+                    <span class="range-sep">–</span>
+                    <input type="number" id="filter-age-max" min="0" max="25" value="25" class="range-input">
+                </div>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label"><span data-lucide="heart-pulse"></span> Vitals Status</label>
+                <select id="filter-health" class="filter-select">
+                    <option value="all">All</option>
+                    <option value="Healthy">Healthy (Stable)</option>
+                    <option value="Diseased">Diseased (High Risk)</option>
+                </select>
+            </div>
+
+            <button class="btn-reset" id="btn-reset-filters">
+                <span data-lucide="rotate-ccw"></span> Reset Filters
+            </button>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="dataset-info">
+                <span data-lucide="database"></span>
+                <span id="lbl-record-count">0 records loaded</span>
+            </div>
+            <label class="upload-btn" for="file-upload">
+                <span data-lucide="upload-cloud"></span> Import CSV
+            </label>
+            <input id="file-upload" type="file" accept=".csv" style="display:none;">
+        </div>
+    </aside>
+
+    <!-- ═══════ MAIN ═══════ -->
+    <div class="main-wrap">
+
+        <!-- Header -->
+        <header class="topbar">
+            <button class="sidebar-toggle-btn" id="sidebar-toggle">
+                <span data-lucide="menu"></span>
+            </button>
+            <div class="topbar-title">
+                <h1>Animal Disease Analytics Dashboard</h1>
+                <p id="breadcrumb">Home / Overview</p>
+            </div>
+            <div class="topbar-actions">
+                <div class="status-chip" id="status-chip">
+                    <span class="status-dot"></span>
+                    <span id="status-text">Loading data…</span>
+                </div>
+                <button class="icon-btn" id="btn-reload" title="Reload original dataset">
+                    <span data-lucide="refresh-cw"></span>
+                </button>
+            </div>
+        </header>
+
+        <!-- KPI Row -->
+        <section class="kpi-section">
+            <div class="kpi-card" id="kpi-total">
+                <div class="kpi-icon kpi-orange"><span data-lucide="paw-print"></span></div>
+                <div class="kpi-body">
+                    <p class="kpi-label">Total Records</p>
+                    <h2 class="kpi-value" id="val-total">0</h2>
+                    <p class="kpi-sub">Animals Analyzed</p>
+                </div>
+            </div>
+            <div class="kpi-card" id="kpi-diseases">
+                <div class="kpi-icon kpi-yellow"><span data-lucide="shield-alert"></span></div>
+                <div class="kpi-body">
+                    <p class="kpi-label">Unique Diseases</p>
+                    <h2 class="kpi-value" id="val-diseases">0</h2>
+                    <p class="kpi-sub">Standardized Diagnoses</p>
+                </div>
+            </div>
+            <div class="kpi-card" id="kpi-accuracy">
+                <div class="kpi-icon kpi-primary"><span data-lucide="target"></span></div>
+                <div class="kpi-body">
+                    <p class="kpi-label">Model Accuracy</p>
+                    <h2 class="kpi-value" id="val-accuracy">–</h2>
+                    <p class="kpi-sub" id="val-acc-sub">Training ML model…</p>
+                </div>
+            </div>
+            <div class="kpi-card" id="kpi-healthy">
+                <div class="kpi-icon kpi-green"><span data-lucide="shield-check"></span></div>
+                <div class="kpi-body">
+                    <p class="kpi-label">Healthy (Stable)</p>
+                    <h2 class="kpi-value" id="val-healthy">0</h2>
+                    <p class="kpi-sub text-green" id="val-healthy-pct">0% of total</p>
+                </div>
+            </div>
+            <div class="kpi-card" id="kpi-diseased">
+                <div class="kpi-icon kpi-red"><span data-lucide="virus"></span></div>
+                <div class="kpi-body">
+                    <p class="kpi-label">Diseased (High Risk)</p>
+                    <h2 class="kpi-value" id="val-diseased">0</h2>
+                    <p class="kpi-sub text-red" id="val-diseased-pct">0% of total</p>
+                </div>
+            </div>
+            <div class="kpi-card" id="kpi-common">
+                <div class="kpi-icon kpi-flame"><span data-lucide="flame"></span></div>
+                <div class="kpi-body">
+                    <p class="kpi-label">Most Common Disease</p>
+                    <h2 class="kpi-value kpi-small" id="val-common">–</h2>
+                    <p class="kpi-sub" id="val-common-count">0 cases</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pages Container -->
+        <div class="pages-container">
+
+            <!-- ── PAGE 1: OVERVIEW ── -->
+            <section class="page active" id="page-overview">
+                <div class="chart-grid overview-layout">
+                    <div class="card span-8" id="card-disease-dist">
+                        <div class="card-header">
+                            <h3>Disease Distribution</h3>
+                            <p>Top 15 most frequent diagnoses in the filtered dataset</p>
+                        </div>
+                        <div class="chart-wrap"><canvas id="chart-disease-dist"></canvas></div>
+                    </div>
+                    <div class="card span-4" id="card-animal-donut">
+                        <div class="card-header">
+                            <h3>Animal Type</h3>
+                            <p>Proportion of cases by species</p>
+                        </div>
+                        <div class="chart-wrap chart-wrap-donut"><canvas id="chart-animal-dist"></canvas></div>
+                    </div>
+                    <div class="card span-8" id="card-disease-by-animal">
+                        <div class="card-header">
+                            <h3>Top Diseases by Animal Type</h3>
+                            <p>Cross-analysis of disease predictions across species</p>
+                        </div>
+                        <div class="chart-wrap"><canvas id="chart-disease-by-animal"></canvas></div>
+                    </div>
+                    <div class="card span-4" id="card-vigor-donut">
+                        <div class="card-header">
+                            <h3>Vitals Vigor</h3>
+                            <p>Clinical stability classification</p>
+                        </div>
+                        <div class="chart-wrap chart-wrap-donut"><canvas id="chart-vigor-donut"></canvas></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── PAGE 2: DISEASE ANALYSIS ── -->
+            <section class="page" id="page-disease">
+                <div class="chart-grid">
+                    <div class="card span-6" id="card-disease-freq">
+                        <div class="card-header">
+                            <h3>Disease Frequency</h3>
+                            <p>Top standardized diagnoses ranked by case count</p>
+                        </div>
+                        <div class="chart-wrap chart-wrap-tall"><canvas id="chart-disease-freq"></canvas></div>
+                    </div>
+                    <div class="card span-6" id="card-symptom-prev">
+                        <div class="card-header">
+                            <h3>Symptom Prevalence</h3>
+                            <p>Proportion of cases exhibiting each clinical sign</p>
+                        </div>
+                        <div class="chart-wrap"><canvas id="chart-symptom-prev"></canvas></div>
+                    </div>
+                    <div class="card span-12" id="card-disease-vitals">
+                        <div class="card-header">
+                            <h3>Top Disease Clinical Vitals Summary</h3>
+                            <p>Average temperature, heart rate, and symptom rates by disease</p>
+                        </div>
+                        <div class="table-scroll">
+                            <table class="data-table" id="tbl-disease-vitals">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Disease Prediction</th>
+                                        <th>Cases</th>
+                                        <th>Avg Temp (°C)</th>
+                                        <th>Avg HR (bpm)</th>
+                                        <th>Appetite Loss</th>
+                                        <th>Vomiting</th>
+                                        <th>Diarrhea</th>
+                                        <th>Coughing</th>
+                                        <th>Lameness</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-disease-vitals"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── PAGE 3: ANIMAL ANALYSIS ── -->
+            <section class="page" id="page-animal">
+                <div class="chart-grid">
+                    <div class="card span-6" id="card-age-hist">
+                        <div class="card-header">
+                            <h3>Age Distribution</h3>
+                            <p>Histogram of patient ages across the dataset</p>
+                        </div>
+                        <div class="chart-wrap"><canvas id="chart-age-hist"></canvas></div>
+                    </div>
+                    <div class="card span-6" id="card-gender-donut">
+                        <div class="card-header">
+                            <h3>Gender Distribution</h3>
+                            <p>Disease cases split by patient gender</p>
+                        </div>
+                        <div class="chart-wrap chart-wrap-donut"><canvas id="chart-gender-donut"></canvas></div>
+                    </div>
+                    <div class="card span-12" id="card-scatter">
+                        <div class="card-header">
+                            <h3>Weight vs. Age by Species</h3>
+                            <p>Relationship between physical size and age across species</p>
+                        </div>
+                        <div class="chart-wrap chart-wrap-scatter"><canvas id="chart-weight-scatter"></canvas></div>
+                    </div>
+                    <div class="card span-12" id="card-breed-table">
+                        <div class="card-header">
+                            <h3>Disease Proportions by Breed</h3>
+                            <p>Most prevalent diseases per animal breed with statistics</p>
+                        </div>
+                        <div class="table-scroll">
+                            <table class="data-table" id="tbl-breed">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Animal Type</th>
+                                        <th>Breed</th>
+                                        <th>Cases</th>
+                                        <th>Avg Weight (kg)</th>
+                                        <th>Top Disease</th>
+                                        <th>Prevalence</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-breed"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── PAGE 4: PREDICTION ENGINE ── -->
+            <section class="page" id="page-prediction">
+                <div class="chart-grid prediction-layout">
+                    <!-- Input Form -->
+                    <div class="card span-6 pred-form-card" id="card-pred-form">
+                        <div class="card-header">
+                            <h3>🔬 Diagnostic Input Form</h3>
+                            <p>Enter animal parameters and symptoms for AI-powered disease prediction</p>
+                        </div>
+                        <form id="prediction-form" class="pred-form">
+                            <div class="form-row-2">
+                                <div class="form-group">
+                                    <label>Animal Type</label>
+                                    <select id="pred-animal"></select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Breed</label>
+                                    <select id="pred-breed"></select>
+                                </div>
+                            </div>
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Age (Years)</label>
+                                    <input type="number" id="pred-age" min="0" max="30" value="3">
+                                </div>
+                                <div class="form-group">
+                                    <label>Gender</label>
+                                    <select id="pred-gender">
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Weight (kg)</label>
+                                    <input type="number" id="pred-weight" min="0" max="1500" step="0.1" value="15">
+                                </div>
+                            </div>
+                            <div class="form-row-2">
+                                <div class="form-group">
+                                    <label>Body Temperature (°C)</label>
+                                    <input type="number" id="pred-temp" min="30" max="45" step="0.1" value="39.2">
+                                </div>
+                                <div class="form-group">
+                                    <label>Heart Rate (bpm)</label>
+                                    <input type="number" id="pred-hr" min="20" max="300" value="110">
+                                </div>
+                            </div>
+
+                            <p class="symptoms-title">Observed Clinical Symptoms</p>
+                            <div class="symptom-grid">
+                                <label class="symp-check"><input type="checkbox" id="symp-appetite"><span class="check-box"></span><span>Appetite Loss</span></label>
+                                <label class="symp-check"><input type="checkbox" id="symp-vomiting"><span class="check-box"></span><span>Vomiting</span></label>
+                                <label class="symp-check"><input type="checkbox" id="symp-diarrhea"><span class="check-box"></span><span>Diarrhea</span></label>
+                                <label class="symp-check"><input type="checkbox" id="symp-coughing"><span class="check-box"></span><span>Coughing</span></label>
+                                <label class="symp-check"><input type="checkbox" id="symp-breathing"><span class="check-box"></span><span>Labored Breathing</span></label>
+                                <label class="symp-check"><input type="checkbox" id="symp-lameness"><span class="check-box"></span><span>Lameness</span></label>
+                                <label class="symp-check"><input type="checkbox" id="symp-skin"><span class="check-box"></span><span>Skin Lesions</span></label>
+                                <label class="symp-check"><input type="checkbox" id="symp-nasal"><span class="check-box"></span><span>Nasal Discharge</span></label>
+                                <label class="symp-check"><input type="checkbox" id="symp-eye"><span class="check-box"></span><span>Eye Discharge</span></label>
+                            </div>
+
+                            <button type="submit" class="btn-predict" id="btn-predict">
+                                <span data-lucide="zap"></span> Predict Disease
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Result Card -->
+                    <div class="card span-6 pred-result-card" id="card-pred-result">
+                        <div class="card-header">
+                            <h3>Prediction Output</h3>
+                            <p>Naive Bayes probabilistic analysis results</p>
+                        </div>
+                        <div id="pred-placeholder" class="pred-placeholder">
+                            <div class="pulse-icon">🩺</div>
+                            <h4>Awaiting Diagnostic Input</h4>
+                            <p>Complete the form and click <strong>Predict Disease</strong> to generate AI-powered results.</p>
+                        </div>
+                        <div id="pred-result" class="pred-result hidden">
+                            <div class="result-banner">
+                                <span class="badge-pred">Primary Prediction</span>
+                                <h2 id="result-disease-name">–</h2>
+                                <p id="result-disease-desc">Determined via Naive Bayes probabilistic inference.</p>
+                            </div>
+                            <div class="result-metrics">
+                                <div class="gauge-wrap">
+                                    <svg class="gauge-svg" viewBox="0 0 120 120" id="gauge-svg">
+                                        <circle cx="60" cy="60" r="50" fill="none" stroke="#333" stroke-width="10"/>
+                                        <circle cx="60" cy="60" r="50" fill="none" stroke="#FF8C00" stroke-width="10"
+                                            stroke-dasharray="314" stroke-dashoffset="314"
+                                            stroke-linecap="round" transform="rotate(-90 60 60)"
+                                            id="gauge-arc"/>
+                                    </svg>
+                                    <div class="gauge-value" id="gauge-value">0%</div>
+                                    <p class="gauge-label">Confidence Score</p>
+                                </div>
+                                <div class="vitals-summary">
+                                    <p class="vs-title">Health Evaluation</p>
+                                    <div class="vs-row"><span>Temperature:</span><strong id="res-temp-status">–</strong></div>
+                                    <div class="vs-row"><span>Heart Rate:</span><strong id="res-hr-status">–</strong></div>
+                                    <div class="vs-row"><span>Symptom Load:</span><strong id="res-symp-load">–</strong></div>
+                                    <div class="vs-row"><span>Vigor Status:</span><strong id="res-vigor">–</strong></div>
+                                </div>
+                            </div>
+                            <div class="model-meta">
+                                <div class="meta-pill">Naive Bayes Classifier</div>
+                                <div class="meta-pill" id="meta-acc">Accuracy: –</div>
+                                <div class="meta-pill" id="meta-val">Val size: –</div>
+                            </div>
+                            <div class="alt-chart-wrap">
+                                <p class="alt-title">Differential Diagnosis Probabilities</p>
+                                <div class="chart-wrap chart-wrap-sm"><canvas id="chart-alt-pred"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Model Performance -->
+                    <div class="card span-12" id="card-model-perf">
+                        <div class="card-header">
+                            <h3>ML Model Performance by Species</h3>
+                            <p>Prediction accuracy per animal type on the 20% held-out validation set</p>
+                        </div>
+                        <div class="chart-wrap"><canvas id="chart-model-perf"></canvas></div>
+                    </div>
+                </div>
+            </section>
+
+        </div><!-- /pages-container -->
+
+        <footer class="footer">
+            <p>© 2026 Animal Health Analytics Dashboard &nbsp;|&nbsp; Powered by Naive Bayes AI &nbsp;|&nbsp; <span id="footer-filter-desc">No active filters</span></p>
+        </footer>
+
+    </div><!-- /main-wrap -->
+</div><!-- /app-shell -->
+
+<script src="app.js"></script>
+</body>
+</html>
